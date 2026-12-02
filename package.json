@@ -39,7 +39,7 @@
     "precoverage": "npm run build -- --inlineSourceMap",
     "coverage": "c8 npm run test:all",
     "postcoverage": "tsc",
-    "ci": "npm run docs && npm run coverage -- -- -VV --output-on-failure",
+    "ci": "npm run docs && npm run coverage -- -- -VV --output-on-failure && npm run lint",
     "lint": "eslint .",
     "pub": "npm run test && npm run docs"
   },
