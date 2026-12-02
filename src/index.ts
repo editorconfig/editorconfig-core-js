@@ -253,10 +253,6 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
       break;
   }
   //
-  // braces_escaped_backslash2
-  // backslash_not_on_windows
-  glob = glob.replace(/\\\\/g, '\\\\\\\\');
-  //
   // star_star_over_separator{1,3,5,6,9,15}
   // Skip escaped characters, so that `\**` stays a literal `*` followed by `*`.
   glob = glob.replace(/\\.|\*\*/g, m => (m === '**' ? '{*,**/**/**}' : m));
