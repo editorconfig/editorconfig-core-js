@@ -1,12 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as semver from 'semver';
 
+import {isLessThan} from 'verkit';
 import {Minimatch, escape} from 'minimatch';
 import {TokenTypes, parse_to_uint32array} from '@one-ini/wasm';
 import {Buffer} from 'node:buffer';
-
-import pkg from '../package.json';
 
 const escapedSep = new RegExp(path.sep.replace(/\\/g, '\\\\'), 'g');
 const matchOptions = {matchBase: true, dot: true};
@@ -207,14 +205,14 @@ function getConfigFileNames(filepath: string, options: ParseOptions): string[] {
  * @param version Editorconfig version to enforce.
  * @returns The passed-in matches object, modified in place.
  */
-function processMatches(matches: Props, version: string): Props {
+function processMatches(matches: Props, version?: string): Props {
   // Set indent_size to 'tab' if indent_size is unspecified and
   // indent_style is set to 'tab'.
   if (
     'indent_style' in matches &&
     matches.indent_style === 'tab' &&
     !('indent_size' in matches) &&
-    semver.gte(version, '0.10.0')
+    !(version && isLessThan(version, '0.10.0'))
   ) {
     matches.indent_size = 'tab';
   }
@@ -566,7 +564,7 @@ function opts(filepath: string, options: ParseOptions = {}): [
     resolvedFilePath,
     {
       config: options.config || '.editorconfig',
-      version: options.version || pkg.version,
+      version: options.version,
       root: path.resolve(options.root || path.parse(resolvedFilePath).root),
       files: options.files,
       cache: options.cache,
@@ -625,7 +623,7 @@ function combine(
     unset(ret);
   }
 
-  return processMatches(ret, options.version as string);
+  return processMatches(ret, options.version);
 }
 
 /**
