@@ -240,6 +240,18 @@ describe('parent directory components in section globs', () => {
 });
 
 describe('extra behavior', () => {
+  it('keeps config precedence stable when a matcher is reused', () => {
+    const matcher = editorconfig.matcher(
+      {root: import.meta.dirname},
+      Buffer.from('[*]\nindent_size = 2\n'),
+      Buffer.from('[*]\nindent_size = 4\n')
+    );
+    const target = path.join(import.meta.dirname, 'index.js');
+
+    expect(matcher(target)).to.include({indent_size: 2});
+    expect(matcher(target)).to.include({indent_size: 2});
+  });
+
   it('handles extended globs', () => {
     // These failed when we had noext: true in matchOptions
     const matcher = editorconfig.matcher({

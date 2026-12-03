@@ -579,7 +579,7 @@ function combine(
   configs: ProcessedFileConfig[],
   options: ParseOptions
 ): Props {
-  const ret = configs.reverse().reduce((props: Props, processed) => {
+  const ret = configs.reduceRight((props: Props, processed) => {
     for (const [name, body, glob] of processed.config) {
       if (glob?.match(filepath)) {
         Object.assign(props, body);
