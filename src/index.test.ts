@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated */
 import * as editorconfig from './index.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -102,104 +101,6 @@ describe('parse', () => {
   });
 });
 
-describe('parseFromFiles', () => {
-  const expected: editorconfig.Props = {
-    block_comment_end: '*/',
-    block_comment_start: '/**',
-    block_comment: '*',
-    charset: 'utf-8',
-    end_of_line: 'lf',
-    indent_size: 2,
-    indent_style: 'space',
-    insert_final_newline: true,
-    tab_width: 2,
-    trim_trailing_whitespace: true,
-  };
-  const configs: editorconfig.ECFile[] = [];
-  const configPath = path.resolve(import.meta.dirname, '../.editorconfig');
-  configs.push({
-    name: configPath,
-    contents: fs.readFileSync(configPath),
-  });
-  const target = path.join(import.meta.dirname, '/app.js');
-  const configs2 = [
-    {name: 'early', contents: Buffer.alloc(0)},
-    configs[0],
-  ];
-
-  it('async', async () => {
-    const cfg: editorconfig.Props =
-      await editorconfig.parseFromFiles(target, Promise.resolve(configs));
-    expect(cfg).to.eql(expected);
-  });
-
-  it('sync', () => {
-    const cfg = editorconfig.parseFromFilesSync(target, configs);
-    expect(cfg).to.eql(expected);
-  });
-
-  it('handles null', () => {
-    const cfg = editorconfig.parseFromFilesSync(target, [{
-      name: configPath,
-      contents: Buffer.from('[*]\nfoo = null\n'),
-    }]);
-    expect(cfg).to.eql({foo: 'null'});
-  });
-
-  it('caches async', async () => {
-    const cache = new Map();
-    const cfg = await editorconfig.parseFromFiles(
-      target,
-      Promise.resolve(configs2),
-      {cache}
-    );
-    expect(cfg).to.eql(expected);
-    cache.size.should.be.eql(2);
-    const cfg2 = await editorconfig.parseFromFiles(
-      target,
-      Promise.resolve(configs2),
-      {cache}
-    );
-    expect(cfg2).to.eql(expected);
-    cache.size.should.be.eql(2);
-  });
-
-  it('caches sync', () => {
-    const cache = new Map();
-    const cfg = editorconfig.parseFromFilesSync(
-      target,
-      configs2,
-      {cache}
-    );
-    expect(cfg).to.eql(expected);
-    cache.size.should.be.eql(2);
-    const cfg2 = editorconfig.parseFromFilesSync(
-      target,
-      configs2,
-      {cache}
-    );
-    expect(cfg2).to.eql(expected);
-    cache.size.should.be.eql(2);
-  });
-
-  it('handles minimatch escapables', () => {
-    // Note that this `#` does not actually test the /^#/ escaping logic,
-    // because this path will go through a `path.dirname` before that happens.
-    // It's here to catch what would happen if minimatch started to treat #
-    // differently inside a pattern.
-    const bogusPath = path.resolve(import.meta.dirname, '#?*+@!()|[]{}');
-    const escConfigs: editorconfig.ECFile[] = [
-      {
-        name: `${bogusPath}/.editorconfig`,
-        contents: configs[0].contents,
-      },
-    ];
-    const escTarget = `${bogusPath}/app.js`;
-    const cfg = editorconfig.parseFromFilesSync(escTarget, escConfigs);
-    expect(cfg).to.eql(expected);
-  });
-});
-
 describe('root', () => {
   const target = path.join(import.meta.dirname, 'app.js');
 
@@ -211,16 +112,11 @@ describe('root', () => {
    * @returns Properties found for the target file.
    */
   function parseWithRoot(rootLine: string): editorconfig.Props {
-    return editorconfig.parseFromFilesSync(target, [
-      {
-        name: path.join(import.meta.dirname, '.editorconfig'),
-        contents: Buffer.from(`${rootLine}\n[*]\nindent_style = space\n`),
-      },
-      {
-        name: path.join(import.meta.dirname, '..', '.editorconfig'),
-        contents: Buffer.from('[*]\nindent_size = 2\n'),
-      },
-    ]);
+    return editorconfig.matcher(
+      {root: import.meta.dirname},
+      Buffer.from(`${rootLine}\n[*]\nindent_style = space\n`),
+      Buffer.from('[*]\nindent_size = 2\n')
+    )(target);
   }
 
   it('stops at `root = true` in any case', () => {
@@ -236,8 +132,8 @@ describe('root', () => {
   });
 });
 
-describe('parseString', () => {
-  const expected: editorconfig.ParseStringResult = [
+describe('parseBuffer', () => {
+  const expected: editorconfig.Sections = [
     [null, {root: 'true'}],
     ['*', {
       block_comment_end: '*/',
@@ -257,27 +153,27 @@ describe('parseString', () => {
   const contents = fs.readFileSync(configPath, 'utf8');
 
   it('sync', () => {
-    const cfg = editorconfig.parseString(contents);
+    const cfg = editorconfig.parseBuffer(Buffer.from(contents));
     expect(cfg).to.eql(expected);
   });
 
   it('handles errors', () => {
-    const cfg = editorconfig.parseString('root: ');
+    const cfg = editorconfig.parseBuffer(Buffer.from('root: '));
     expect(cfg).to.eql([[null, Object.create(null)]]);
   });
 
   it('handles backslashes in glob', () => {
-    const cfg = editorconfig.parseString('[a\\\\b]');
+    const cfg = editorconfig.parseBuffer(Buffer.from('[a\\\\b]'));
     expect(cfg).to.eql([[null, {}], ['a\\\\b', Object.create(null)]]);
   });
 
   it('handles blank comments', () => {
-    const cfg = editorconfig.parseString('#');
+    const cfg = editorconfig.parseBuffer(Buffer.from('#'));
     expect(cfg).to.eql([[null, Object.create(null)]]);
   });
 
   it('handles __proto__', () => {
-    const cfg = editorconfig.parseString('__proto__ = foo');
+    const cfg = editorconfig.parseBuffer(Buffer.from('__proto__ = foo'));
     const obj = Object.create(null);
     // eslint-disable-next-line no-proto
     obj.__proto__ = 'foo';
@@ -432,6 +328,36 @@ charset = NULL
         charset: 'null',
       }
     ));
+  });
+
+  it('handles minimatch escapables', () => {
+    // Note that this `#` does not actually test the /^#/ escaping logic,
+    // because this path will go through a `path.dirname` before that happens.
+    // It's here to catch what would happen if minimatch started to treat #
+    // differently inside a pattern.
+    const bogusPath = path.resolve(
+      import.meta.dirname,
+      '#?*+@!()|[]{}',
+      '[a]!(b)'
+    );
+    const matcher = editorconfig.matcher(
+      {root: bogusPath},
+      Buffer.from('[*]\nindent_size = 4\n')
+    );
+
+    expect(matcher(path.join(bogusPath, 'app.js'))).to.include({indent_size: 4});
+    expect(matcher(path.join(
+      import.meta.dirname,
+      '#x+@!()|[]{}',
+      '[a]!(b)',
+      'app.js'
+    ))).to.eql({});
+    expect(matcher(path.join(
+      import.meta.dirname,
+      '#?*+@!()|[]{}',
+      'ax',
+      'app.js'
+    ))).to.eql({});
   });
 });
 
