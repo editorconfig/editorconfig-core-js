@@ -90,14 +90,11 @@ filePath into a single object.
 Example:
 
 ```js
-const editorconfig = require('editorconfig');
-const path = require('path');
+import path from 'node:path';
+import * as editorconfig from 'editorconfig';
 
-const filePath = path.join(__dirname, 'sample.js');
-
-(async () => {
-  console.log(await editorconfig.parse(filePath, {files: []}));
-})();
+const filePath = path.join(import.meta.dirname, 'sample.js');
+console.log(await editorconfig.parse(filePath, {files: []}));
 /*
   {
     indent_style: 'space',
@@ -138,11 +135,11 @@ Low-level interface, which exists only for backward-compatibility.  Deprecated.
 Example:
 
 ```js
-const editorconfig = require('editorconfig');
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import * as editorconfig from 'editorconfig';
 
-const configPath = path.join(__dirname, '.editorconfig');
+const configPath = path.join(import.meta.dirname, '.editorconfig');
 const configs = [
   {
     name: configPath,
@@ -150,11 +147,8 @@ const configs = [
   }
 ];
 
-const filePath = path.join(__dirname, '/sample.js');
-
-(async () => {
-  console.log(await editorconfig.parseFromFiles(filePath, Promise.resolve(configs)))
-})();
+const filePath = path.join(import.meta.dirname, '/sample.js');
+console.log(await editorconfig.parseFromFiles(filePath, Promise.resolve(configs)))
 /*
   {
     indent_style: 'space',

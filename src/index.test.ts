@@ -22,7 +22,7 @@ describe('parse', () => {
     block_comment_end: '*/',
     block_comment_start: '/**',
   });
-  const target = path.join(__dirname, '/app.js');
+  const target = path.join(import.meta.dirname, '/app.js');
 
   it('async', async () => {
     const cfg = await editorconfig.parse(target);
@@ -39,13 +39,13 @@ describe('parse', () => {
   });
 
   it('stops at the filesystem root when the configured root is not an ancestor', async () => {
-    const root = path.join(__dirname, 'not-an-ancestor');
+    const root = path.join(import.meta.dirname, 'not-an-ancestor');
     const cfg = await editorconfig.parse(target, {root});
     expect(cfg).to.eql(expected);
   });
 
   it('stops at the filesystem root synchronously when the configured root is not an ancestor', () => {
-    const root = path.join(__dirname, 'not-an-ancestor');
+    const root = path.join(import.meta.dirname, 'not-an-ancestor');
     const cfg = editorconfig.parseSync(target, {root});
     expect(cfg).to.eql(expected);
   });
@@ -116,12 +116,12 @@ describe('parseFromFiles', () => {
     trim_trailing_whitespace: true,
   };
   const configs: editorconfig.ECFile[] = [];
-  const configPath = path.resolve(__dirname, '../.editorconfig');
+  const configPath = path.resolve(import.meta.dirname, '../.editorconfig');
   configs.push({
     name: configPath,
     contents: fs.readFileSync(configPath),
   });
-  const target = path.join(__dirname, '/app.js');
+  const target = path.join(import.meta.dirname, '/app.js');
   const configs2 = [
     {name: 'early', contents: Buffer.alloc(0)},
     configs[0],
@@ -187,7 +187,7 @@ describe('parseFromFiles', () => {
     // because this path will go through a `path.dirname` before that happens.
     // It's here to catch what would happen if minimatch started to treat #
     // differently inside a pattern.
-    const bogusPath = path.resolve(__dirname, '#?*+@!()|[]{}');
+    const bogusPath = path.resolve(import.meta.dirname, '#?*+@!()|[]{}');
     const escConfigs: editorconfig.ECFile[] = [
       {
         name: `${bogusPath}/.editorconfig`,
@@ -201,7 +201,7 @@ describe('parseFromFiles', () => {
 });
 
 describe('root', () => {
-  const target = path.join(__dirname, 'app.js');
+  const target = path.join(import.meta.dirname, 'app.js');
 
   /**
    * Parse with a child config holding the given root line and a parent
@@ -213,11 +213,11 @@ describe('root', () => {
   function parseWithRoot(rootLine: string): editorconfig.Props {
     return editorconfig.parseFromFilesSync(target, [
       {
-        name: path.join(__dirname, '.editorconfig'),
+        name: path.join(import.meta.dirname, '.editorconfig'),
         contents: Buffer.from(`${rootLine}\n[*]\nindent_style = space\n`),
       },
       {
-        name: path.join(__dirname, '..', '.editorconfig'),
+        name: path.join(import.meta.dirname, '..', '.editorconfig'),
         contents: Buffer.from('[*]\nindent_size = 2\n'),
       },
     ]);
@@ -253,7 +253,7 @@ describe('parseString', () => {
     ['*.md', {indent_size: '4'}],
   ];
 
-  const configPath = path.resolve(__dirname, '../.editorconfig');
+  const configPath = path.resolve(import.meta.dirname, '../.editorconfig');
   const contents = fs.readFileSync(configPath, 'utf8');
 
   it('sync', () => {
@@ -347,7 +347,7 @@ describe('extra behavior', () => {
   it('handles extended globs', () => {
     // These failed when we had noext: true in matchOptions
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
     }, Buffer.from(`\
 [*]
 indent_size = 4
@@ -355,13 +355,13 @@ indent_size = 4
 [!(package).json]
 indent_size = 3`));
 
-    expect(matcher(path.join(__dirname, 'package.json'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'foo.json'))).to.include({indent_size: 3});
+    expect(matcher(path.join(import.meta.dirname, 'package.json'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'foo.json'))).to.include({indent_size: 3});
   });
 
   it('keeps an escaped `*` literal when another `*` follows it', () => {
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
     }, Buffer.from(String.raw`
 [\**]
 indent_size = 4
@@ -370,16 +370,16 @@ indent_size = 4
 indent_size = 3
 `));
 
-    expect(matcher(path.join(__dirname, '*'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'sub', '*x'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'x'))).to.eql({});
-    expect(matcher(path.join(__dirname, 'a', '*b', 'c'))).to.include({indent_size: 3});
-    expect(matcher(path.join(__dirname, 'a', 'b'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, '*'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'sub', '*x'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'x'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, 'a', '*b', 'c'))).to.include({indent_size: 3});
+    expect(matcher(path.join(import.meta.dirname, 'a', 'b'))).to.eql({});
   });
 
   it('keeps letter ranges literal', () => {
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
     }, Buffer.from(`\
 [{a..c}]
 indent_size = 4
@@ -388,15 +388,15 @@ indent_size = 4
 indent_size = 3
 `));
 
-    expect(matcher(path.join(__dirname, '{a..c}'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'b'))).to.eql({});
-    expect(matcher(path.join(__dirname, 'x{a..e..2}'))).to.include({indent_size: 3});
-    expect(matcher(path.join(__dirname, 'xc'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, '{a..c}'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'b'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, 'x{a..e..2}'))).to.include({indent_size: 3});
+    expect(matcher(path.join(import.meta.dirname, 'xc'))).to.eql({});
   });
 
   it('treats an empty {} as literal when something precedes it', () => {
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
     }, Buffer.from(`\
 [{},b}.h]
 indent_size = 4
@@ -405,16 +405,16 @@ indent_size = 4
 indent_size = 3
 `));
 
-    expect(matcher(path.join(__dirname, '{},b}.h'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'sub', '{},b}.h'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'b.h'))).to.eql({});
-    expect(matcher(path.join(__dirname, 'a', '{},b}.h'))).to.include({indent_size: 3});
-    expect(matcher(path.join(__dirname, 'a', 'b.h'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, '{},b}.h'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'sub', '{},b}.h'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'b.h'))).to.eql({});
+    expect(matcher(path.join(import.meta.dirname, 'a', '{},b}.h'))).to.include({indent_size: 3});
+    expect(matcher(path.join(import.meta.dirname, 'a', 'b.h'))).to.eql({});
   });
 
   it('parses known boolean values in any case', () => {
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
     }, Buffer.from(`\
 [*]
 insert_final_newline = TRUE
@@ -423,7 +423,7 @@ indent_style = SPACE
 charset = NULL
 `));
 
-    expect(matcher(path.join(__dirname, 'index.js'))).to.eql(Object.assign(
+    expect(matcher(path.join(import.meta.dirname, 'index.js'))).to.eql(Object.assign(
       Object.create(null),
       {
         insert_final_newline: true,
@@ -438,7 +438,7 @@ charset = NULL
 describe('unset', () => {
   it('pair with the value `unset`', () => {
     const matcher = editorconfig.matcher({
-      root: __dirname,
+      root: import.meta.dirname,
       unset: true,
     }, Buffer.from(`\
 [*]
@@ -448,7 +448,7 @@ indent_size = 4
 indent_size = unset
 `));
 
-    expect(matcher(path.join(__dirname, 'index.js'))).to.include({indent_size: 4});
-    expect(matcher(path.join(__dirname, 'index.json'))).to.be.eql(Object.create(null));
+    expect(matcher(path.join(import.meta.dirname, 'index.js'))).to.include({indent_size: 4});
+    expect(matcher(path.join(import.meta.dirname, 'index.json'))).to.be.eql(Object.create(null));
   });
 });

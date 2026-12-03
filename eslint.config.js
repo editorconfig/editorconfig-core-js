@@ -1,4 +1,4 @@
-import base from '@cto.af/eslint-config';
+import es6 from '@cto.af/eslint-config/es6.js';
 import ts from '@cto.af/eslint-config/ts.js';
 
 export default [
@@ -8,7 +8,7 @@ export default [
       '**/*.d.ts',
     ],
   },
-  ...base,
+  ...es6,
   ...ts,
   {
     files: [
