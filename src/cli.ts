@@ -28,12 +28,9 @@ export default async function cli(
 ): Promise<editorconfig.Props[]> {
   const program = new Command();
 
-  let writeOut = writeStdOut;
+  const writeOut = testing?.writeOut ?? writeStdOut;
 
   if (testing) {
-    if (testing.writeOut) {
-      ({writeOut} = testing);
-    }
     program.configureOutput(testing);
     program.exitOverride();
   }
