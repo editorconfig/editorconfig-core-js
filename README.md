@@ -122,50 +122,6 @@ The `parse()` function above uses `parseBuffer()` under the hood. If you have
 the contents of a config file, and want to see what is being processed for
 just that file rather than the full directory hierarchy, this might be useful.
 
-#### parseString(fileContent)
-
-This is a thin wrapper around `parseBuffer()` for backward-compatibility.
-Prefer `parseBuffer()` to avoid an unnecessary UTF8-to-UTF16-to-UTF8
-conversion.  Deprecated.
-
-#### parseFromFiles(filePath, configs[, options])
-
-Low-level interface, which exists only for backward-compatibility.  Deprecated.
-
-Example:
-
-```js
-import fs from 'node:fs';
-import path from 'node:path';
-import * as editorconfig from 'editorconfig';
-
-const configPath = path.join(import.meta.dirname, '.editorconfig');
-const configs = [
-  {
-    name: configPath,
-    contents: fs.readFileSync(configPath, 'utf8')
-  }
-];
-
-const filePath = path.join(import.meta.dirname, '/sample.js');
-console.log(await editorconfig.parseFromFiles(filePath, Promise.resolve(configs)))
-/*
-  {
-    indent_style: 'space',
-    indent_size: 2,
-    end_of_line: 'lf',
-    charset: 'utf-8',
-    trim_trailing_whitespace: true,
-    insert_final_newline: true,
-    tab_width: 2
-  };
-*/
-```
-
-#### parseFromFilesSync(filePath, configs[, options])
-
-Synchronous version of `editorconfig.parseFromFiles()`.  Deprecated.
-
 ### in Command Line
 
 ```bash
