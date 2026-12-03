@@ -1,19 +1,11 @@
 {
   "compilerOptions": {
-    "allowJs": true,
-    "module": "commonjs",
+    "module": "Node20",
+    "target": "ES2023",
     "outDir": "lib",
     "declaration": true,
-    "esModuleInterop": true,
-    "target": "es2018",
-    "sourceMap": false,
-    "resolveJsonModule": true,
     "rootDir": "./src",
-    "forceConsistentCasingInFileNames": true,
     "noImplicitReturns": true,
-    "noImplicitThis": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
     "noUnusedLocals": true,
     "skipLibCheck": true,
     "types": ["node", "mocha"]
