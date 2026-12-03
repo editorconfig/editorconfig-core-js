@@ -6,7 +6,6 @@ import {TokenTypes, parse_to_uint32array} from '@one-ini/wasm';
 import {Buffer} from 'node:buffer';
 import {isLessThan} from 'verkit';
 
-const escapedSep = new RegExp(path.sep.replace(/\\/g, '\\\\'), 'g');
 const matchOptions = {matchBase: true, dot: true};
 
 // These are specified by the editorconfig script
@@ -269,28 +268,21 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
  */
 function normalizeProps(options: SectionBody): Props {
   const props: Props = Object.create(null);
-  for (const key in options) {
-    if (Object.prototype.hasOwnProperty.call(options, key)) {
-      const value = options[key];
-      const key2 = key.toLowerCase();
-      // All of the values for the known props are lowercase.
-      const str = knownProps.has(key2) ?
-        String(value).toLowerCase() :
-        String(value);
-      let value2: unknown = str;
-      try {
-        value2 = JSON.parse(str);
-      } catch (_e) {
-        // Ignored
-      }
-      if (typeof value2 === 'undefined' || value2 === null) {
-        //
-        // null and undefined are values specific to JSON (no special meaning
-        // in editorconfig) & should just be returned as regular strings.
-        value2 = str;
-      }
-      props[key2] = value2;
+  for (const [key, value] of Object.entries(options)) {
+    const key2 = key.toLowerCase();
+    // All of the values for the known props are lowercase.
+    const str = knownProps.has(key2) ?
+      String(value).toLowerCase() :
+      String(value);
+    let value2: unknown = str;
+    try {
+      value2 = JSON.parse(str);
+    } catch {
+      // Ignored
     }
+    // `null` and `undefined` are values specific to JSON (no special meaning
+    // in editorconfig) & should just be returned as regular strings.
+    props[key2] = value2 ?? str;
   }
   return props;
 }
@@ -370,7 +362,7 @@ function processFileContents(
 
     if (path.sep !== '/') {
       // Windows-only
-      pathPrefix = pathPrefix.replace(escapedSep, '/');
+      pathPrefix = pathPrefix.replaceAll(path.sep, '/');
     }
 
     // Use minimatch's escape() with bracket escaping for the path prefix.
@@ -390,9 +382,7 @@ function processFileContents(
       config: globbed,
     };
   }
-  if (options.cache) {
-    options.cache.set(filepath, res);
-  }
+  options.cache?.set(filepath, res);
   return res;
 }
 
@@ -482,16 +472,14 @@ function getConfigSync(
   filepath: string,
   options: ParseOptions
 ): ProcessedFileConfig {
-  if (options.cache) {
-    const cached = options.cache.get(filepath);
-    if (cached) {
-      return cached;
-    }
+  const cached = options.cache?.get(filepath);
+  if (cached) {
+    return cached;
   }
   let contents: Buffer | undefined = undefined;
   try {
     contents = fs.readFileSync(filepath);
-  } catch (_) {
+  } catch {
     // Ignore errors
     // Perhaps only file-not-found should be ignored
   }
@@ -608,12 +596,10 @@ function combine(
     for (const [name, body, glob] of processed.config) {
       if (glob?.match(filepath)) {
         Object.assign(props, body);
-        if (options.files) {
-          options.files.push({
-            fileName: processed.name,
-            glob: name as string,
-          });
-        }
+        options.files?.push({
+          fileName: processed.name,
+          glob: name as string,
+        });
       }
     }
     return props;
@@ -644,10 +630,8 @@ export function parseFromFilesSync(
   const [resolvedFilePath, processedOptions] = opts(filepath, options);
   const configs = [];
   for (const ecf of files) {
-    let cfg: ProcessedFileConfig | undefined = undefined;
-    if (!options.cache || !(cfg = options.cache.get(ecf.name))) { // Single "="!
-      cfg = processFileContents(ecf.name, ecf.contents, processedOptions);
-    }
+    const cfg = options.cache?.get(ecf.name) ??
+      processFileContents(ecf.name, ecf.contents, processedOptions);
     if (!cfg.notfound) {
       configs.push(cfg);
     }
