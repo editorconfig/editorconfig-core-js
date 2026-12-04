@@ -3,10 +3,9 @@ import * as path from 'node:path';
 
 import {Minimatch, escape} from 'minimatch';
 import {TokenTypes, parse_to_uint32array} from '@one-ini/wasm';
-import {Buffer} from 'node:buffer';
+import type {Buffer} from 'node:buffer';
 import {isLessThan} from 'verkit';
 
-const escapedSep = new RegExp(path.sep.replace(/\\/g, '\\\\'), 'g');
 const matchOptions = {matchBase: true, dot: true};
 
 // These are specified by the editorconfig script
@@ -80,11 +79,6 @@ export type AddPossibleValues<T extends object> = {
 
 export type Props = AddPossibleValues<KnownProps> & UnknownMap;
 
-export interface ECFile {
-  name: string;
-  contents?: Buffer;
-}
-
 export type SectionGlob = Minimatch | null;
 export type GlobbedProps = [SectionName, Props, SectionGlob][];
 
@@ -129,7 +123,7 @@ export type SectionName = string | null;
 export interface SectionBody {
   [key: string]: string;
 }
-export type ParseStringResult = [SectionName, SectionBody][];
+export type Sections = [SectionName, SectionBody][];
 
 /**
  * Parse a buffer using the faster one-ini WASM approach into something
@@ -138,10 +132,10 @@ export type ParseStringResult = [SectionName, SectionBody][];
  * @param data UTF8-encoded bytes.
  * @returns Parsed contents.  Will be truncated if there was a parse error.
  */
-export function parseBuffer(data: Buffer): ParseStringResult {
+export function parseBuffer(data: Buffer): Sections {
   const parsed = parse_to_uint32array(data);
   let cur: SectionBody = Object.create(null);
-  const res: ParseStringResult = [[null, cur]];
+  const res: Sections = [[null, cur]];
   let key: string | null = null;
 
   for (let i = 0; i < parsed.length; i += 3) {
@@ -166,18 +160,6 @@ export function parseBuffer(data: Buffer): ParseStringResult {
     }
   }
   return res;
-}
-
-/**
- * Parses a string.  If possible, you should always use ParseBuffer instead,
- * since this function does a UTF16-to-UTF8 conversion first.
- *
- * @param data String to parse.
- * @returns Parsed contents.  Will be truncated if there was a parse error.
- * @deprecated Use {@link parseBuffer} instead.
- */
-export function parseString(data: string): ParseStringResult {
-  return parseBuffer(Buffer.from(data));
 }
 
 /**
@@ -269,28 +251,21 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
  */
 function normalizeProps(options: SectionBody): Props {
   const props: Props = Object.create(null);
-  for (const key in options) {
-    if (Object.prototype.hasOwnProperty.call(options, key)) {
-      const value = options[key];
-      const key2 = key.toLowerCase();
-      // All of the values for the known props are lowercase.
-      const str = knownProps.has(key2) ?
-        String(value).toLowerCase() :
-        String(value);
-      let value2: unknown = str;
-      try {
-        value2 = JSON.parse(str);
-      } catch (_e) {
-        // Ignored
-      }
-      if (typeof value2 === 'undefined' || value2 === null) {
-        //
-        // null and undefined are values specific to JSON (no special meaning
-        // in editorconfig) & should just be returned as regular strings.
-        value2 = str;
-      }
-      props[key2] = value2;
+  for (const [key, value] of Object.entries(options)) {
+    const key2 = key.toLowerCase();
+    // All of the values for the known props are lowercase.
+    const str = knownProps.has(key2) ?
+      String(value).toLowerCase() :
+      String(value);
+    let value2: unknown = str;
+    try {
+      value2 = JSON.parse(str);
+    } catch {
+      // Ignored
     }
+    // `null` and `undefined` are values specific to JSON (no special meaning
+    // in editorconfig) & should just be returned as regular strings.
+    props[key2] = value2 ?? str;
   }
   return props;
 }
@@ -370,7 +345,7 @@ function processFileContents(
 
     if (path.sep !== '/') {
       // Windows-only
-      pathPrefix = pathPrefix.replace(escapedSep, '/');
+      pathPrefix = pathPrefix.replaceAll(path.sep, '/');
     }
 
     // Use minimatch's escape() with bracket escaping for the path prefix.
@@ -390,9 +365,7 @@ function processFileContents(
       config: globbed,
     };
   }
-  if (options.cache) {
-    options.cache.set(filepath, res);
-  }
+  options.cache?.set(filepath, res);
   return res;
 }
 
@@ -482,16 +455,14 @@ function getConfigSync(
   filepath: string,
   options: ParseOptions
 ): ProcessedFileConfig {
-  if (options.cache) {
-    const cached = options.cache.get(filepath);
-    if (cached) {
-      return cached;
-    }
+  const cached = options.cache?.get(filepath);
+  if (cached) {
+    return cached;
   }
   let contents: Buffer | undefined = undefined;
   try {
     contents = fs.readFileSync(filepath);
-  } catch (_) {
+  } catch {
     // Ignore errors
     // Perhaps only file-not-found should be ignored
   }
@@ -499,50 +470,54 @@ function getConfigSync(
 }
 
 /**
- * Get all of the possibly-existing config files, stopping when one is marked
- * root=true.
+ * Collect processed configs from an ordered list of sources, skipping missing
+ * ones and stopping when one is marked `root = true`.
  *
- * @param files List of potential files
- * @param options Access to cache if configured
- * @returns List of processed configs for existing files
+ * @template T Type of each config source item.
+ * @param sources Ordered config sources, from closest to farthest.
+ * @param process Async function returning the processed config for a source.
+ * @returns List of processed configs for existing sources.
  */
-async function getAllConfigs(
-  files: string[],
-  options: ParseOptions
+async function collectConfigs<T>(
+  sources: T[],
+  process: (source: T) => Promise<ProcessedFileConfig>
 ): Promise<ProcessedFileConfig[]> {
   const configs: ProcessedFileConfig[] = [];
-  for (const file of files) {
-    const config = await getConfig(file, options);
-    if (!config.notfound) {
-      configs.push(config);
-      if (config.root) {
-        break;
-      }
+  for (const source of sources) {
+    const config = await process(source);
+    if (config.notfound) {
+      continue;
+    }
+    configs.push(config);
+    if (config.root) {
+      break;
     }
   }
   return configs;
 }
 
 /**
- * Get all of the possibly-existing config files, stopping when one is marked
- * root=true.  Synchronous.
+ * Collect processed configs from an ordered list of sources, skipping missing
+ * ones and stopping when one is marked `root = true`.  Synchronous.
  *
- * @param files List of potential files
- * @param options Access to cache if configured
- * @returns List of processed configs for existing files
+ * @template T Type of each config source item.
+ * @param sources Ordered config sources, from closest to farthest.
+ * @param process Function returning the processed config for a source.
+ * @returns List of processed configs for existing sources.
  */
-function getAllConfigsSync(
-  files: string[],
-  options: ParseOptions
+function collectConfigsSync<T>(
+  sources: T[],
+  process: (source: T) => ProcessedFileConfig
 ): ProcessedFileConfig[] {
   const configs: ProcessedFileConfig[] = [];
-  for (const file of files) {
-    const config = getConfigSync(file, options);
-    if (!config.notfound) {
-      configs.push(config);
-      if (config.root) {
-        break;
-      }
+  for (const source of sources) {
+    const config = process(source);
+    if (config.notfound) {
+      continue;
+    }
+    configs.push(config);
+    if (config.root) {
+      break;
     }
   }
   return configs;
@@ -604,16 +579,14 @@ function combine(
   configs: ProcessedFileConfig[],
   options: ParseOptions
 ): Props {
-  const ret = configs.reverse().reduce((props: Props, processed) => {
+  const ret = configs.reduceRight((props: Props, processed) => {
     for (const [name, body, glob] of processed.config) {
       if (glob?.match(filepath)) {
         Object.assign(props, body);
-        if (options.files) {
-          options.files.push({
-            fileName: processed.name,
-            glob: name as string,
-          });
-        }
+        options.files?.push({
+          fileName: processed.name,
+          glob: name as string,
+        });
       }
     }
     return props;
@@ -624,58 +597,6 @@ function combine(
   }
 
   return processMatches(ret, options.version);
-}
-
-/**
- * Low-level interface, which exists only for backward-compatibility.
- * Deprecated.
- *
- * @param filepath The name of the target file, relative to process.cwd().
- * @param files A list of objects describing the files.
- * @param options All options
- * @returns The properties found for filepath
- * @deprecated
- */
-export function parseFromFilesSync(
-  filepath: string,
-  files: ECFile[],
-  options: ParseOptions = {}
-): Props {
-  const [resolvedFilePath, processedOptions] = opts(filepath, options);
-  const configs = [];
-  for (const ecf of files) {
-    let cfg: ProcessedFileConfig | undefined = undefined;
-    if (!options.cache || !(cfg = options.cache.get(ecf.name))) { // Single "="!
-      cfg = processFileContents(ecf.name, ecf.contents, processedOptions);
-    }
-    if (!cfg.notfound) {
-      configs.push(cfg);
-    }
-    if (cfg.root) {
-      break;
-    }
-  }
-
-  return combine(resolvedFilePath, configs, processedOptions);
-}
-
-/**
- * Low-level interface, which exists only for backward-compatibility.
- * Deprecated.
- *
- * @param filepath The name of the target file, relative to process.cwd().
- * @param files A promise for a list of objects describing the files.
- * @param options All options
- * @returns The properties found for filepath
- * @deprecated
- */
-export async function parseFromFiles(
-  filepath: string,
-  files: Promise<ECFile[]>,
-  options: ParseOptions = {}
-): Promise<Props> {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  return parseFromFilesSync(filepath, await files, options);
 }
 
 /**
@@ -691,8 +612,11 @@ export async function parse(
   options: ParseOptions = {}
 ): Promise<Props> {
   const [resolvedFilePath, processedOptions] = opts(filepath, options);
-  const filepaths = getConfigFileNames(resolvedFilePath, processedOptions);
-  const configs = await getAllConfigs(filepaths, processedOptions);
+  const configPaths = getConfigFileNames(resolvedFilePath, processedOptions);
+  const configs = await collectConfigs(
+    configPaths,
+    configPath => getConfig(configPath, processedOptions)
+  );
   return combine(resolvedFilePath, configs, processedOptions);
 }
 
@@ -709,8 +633,11 @@ export function parseSync(
   options: ParseOptions = {}
 ): Props {
   const [resolvedFilePath, processedOptions] = opts(filepath, options);
-  const filepaths = getConfigFileNames(resolvedFilePath, processedOptions);
-  const configs = getAllConfigsSync(filepaths, processedOptions);
+  const configPaths = getConfigFileNames(resolvedFilePath, processedOptions);
+  const configs = collectConfigsSync(
+    configPaths,
+    configPath => getConfigSync(configPath, processedOptions)
+  );
   return combine(resolvedFilePath, configs, processedOptions);
 }
 
@@ -732,9 +659,10 @@ export function matcher(
   ...buffers: Buffer[]
 ): (filepath: string) => Props {
   const [_fileName, processedOptions] = opts('', options);
-  const configs = buffers.map((buf, i) => processFileContents(
-    path.join(processedOptions.root as string, `buffer-${i}`),
-    buf,
+  let index = 0;
+  const configs = collectConfigsSync(buffers, buffer => processFileContents(
+    path.join(processedOptions.root as string, `buffer-${index++}`),
+    buffer,
     processedOptions
   ));
   return (filepath: string) => {
