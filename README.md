@@ -90,11 +90,9 @@ filePath into a single object.
 Example:
 
 ```js
-import path from 'node:path';
 import * as editorconfig from 'editorconfig';
 
-const filePath = path.join(import.meta.dirname, 'sample.js');
-console.log(await editorconfig.parse(filePath, {files: []}));
+console.log(await editorconfig.parse('sample.js', {files: []}));
 /*
   {
     indent_style: 'space',
