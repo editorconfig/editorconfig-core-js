@@ -255,19 +255,13 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
   // Skip escaped characters, so that `\**` stays a literal `*` followed by `*`.
   glob = glob.replace(/\\.|\*\*/g, m => (m === '**' ? '{*,**/**/**}' : m));
 
-  // EditorConfig only has integer ranges.  Brace expansion follows bash, which
-  // also expands letter ranges like `{a..c}`, and pads the numbers when a bound
-  // has a leading zero, so `{03..05}` matched `03` but not `3`.  Keep letter
-  // ranges literal, and drop the leading zeros.
-  glob = glob.replace(/\\.|\{[^\\{},]*\}/g, m => {
-    if (/^\{[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?\}$/.test(m)) {
-      return `\\{${m.slice(1, -1)}\\}`;
-    }
-    if (/^\{-?\d+\.\.-?\d+\}$/.test(m)) {
-      return m.replace(/(?<!\d)0+(?=\d)/g, '');
-    }
-    return m;
-  });
+  // EditorConfig only has integer ranges, but brace expansion follows bash,
+  // which also expands letter ranges like `{a..c}`.  Keep those literal.
+  glob = glob.replace(/\\.|\{[^\\{},]*\}/g, m => (
+    /^\{[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?\}$/.test(m) ?
+      `\\{${m.slice(1, -1)}\\}` :
+      m
+  ));
 
   // NOT path.join.  Must stay in forward slashes.
   return new Minimatch(`${pathPrefix}/${glob}`, matchOptions);
