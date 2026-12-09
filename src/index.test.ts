@@ -369,6 +369,41 @@ indent_size = 3
     expect(matcher(path.join(__dirname, 'a', 'b'))).to.eql({});
   });
 
+  it('keeps letter ranges literal', () => {
+    const matcher = editorconfig.matcher({
+      root: __dirname,
+    }, Buffer.from(`\
+[{a..c}]
+indent_size = 4
+
+[x{a..e..2}]
+indent_size = 3
+`));
+
+    expect(matcher(path.join(__dirname, '{a..c}'))).to.include({indent_size: 4});
+    expect(matcher(path.join(__dirname, 'b'))).to.eql({});
+    expect(matcher(path.join(__dirname, 'x{a..e..2}'))).to.include({indent_size: 3});
+    expect(matcher(path.join(__dirname, 'xc'))).to.eql({});
+  });
+
+  it('ignores leading zeros in integer ranges', () => {
+    const matcher = editorconfig.matcher({
+      root: __dirname,
+    }, Buffer.from(`\
+[{03..05}]
+small = true
+
+[{-002..0100}]
+large = true
+`));
+
+    expect(matcher(path.join(__dirname, '4'))).to.include({small: true});
+    expect(matcher(path.join(__dirname, '04'))).to.eql({});
+    expect(matcher(path.join(__dirname, '-2'))).to.include({large: true});
+    expect(matcher(path.join(__dirname, '100'))).to.include({large: true});
+    expect(matcher(path.join(__dirname, '0100'))).to.eql({});
+  });
+
   it('parses known boolean values in any case', () => {
     const matcher = editorconfig.matcher({
       root: __dirname,
