@@ -255,6 +255,14 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
   // Skip escaped characters, so that `\**` stays a literal `*` followed by `*`.
   glob = glob.replace(/\\.|\*\*/g, m => (m === '**' ? '{*,**/**/**}' : m));
 
+  // EditorConfig only has integer ranges, but brace expansion follows bash,
+  // which also expands letter ranges like `{a..c}`.  Keep those literal.
+  glob = glob.replace(/\\.|\{[^\\{},]*\}/g, m => (
+    /^\{[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?\}$/.test(m) ?
+      `\\{${m.slice(1, -1)}\\}` :
+      m
+  ));
+
   // NOT path.join.  Must stay in forward slashes.
   return new Minimatch(`${pathPrefix}/${glob}`, matchOptions);
 }

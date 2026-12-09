@@ -369,6 +369,23 @@ indent_size = 3
     expect(matcher(path.join(__dirname, 'a', 'b'))).to.eql({});
   });
 
+  it('keeps letter ranges literal', () => {
+    const matcher = editorconfig.matcher({
+      root: __dirname,
+    }, Buffer.from(`\
+[{a..c}]
+indent_size = 4
+
+[x{a..e..2}]
+indent_size = 3
+`));
+
+    expect(matcher(path.join(__dirname, '{a..c}'))).to.include({indent_size: 4});
+    expect(matcher(path.join(__dirname, 'b'))).to.eql({});
+    expect(matcher(path.join(__dirname, 'x{a..e..2}'))).to.include({indent_size: 3});
+    expect(matcher(path.join(__dirname, 'xc'))).to.eql({});
+  });
+
   it('parses known boolean values in any case', () => {
     const matcher = editorconfig.matcher({
       root: __dirname,
