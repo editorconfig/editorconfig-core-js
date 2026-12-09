@@ -386,6 +386,24 @@ indent_size = 3
     expect(matcher(path.join(__dirname, 'xc'))).to.eql({});
   });
 
+  it('treats an empty {} as literal when something precedes it', () => {
+    const matcher = editorconfig.matcher({
+      root: __dirname,
+    }, Buffer.from(`\
+[{},b}.h]
+indent_size = 4
+
+[a/{},b}.h]
+indent_size = 3
+`));
+
+    expect(matcher(path.join(__dirname, '{},b}.h'))).to.include({indent_size: 4});
+    expect(matcher(path.join(__dirname, 'sub', '{},b}.h'))).to.include({indent_size: 4});
+    expect(matcher(path.join(__dirname, 'b.h'))).to.eql({});
+    expect(matcher(path.join(__dirname, 'a', '{},b}.h'))).to.include({indent_size: 3});
+    expect(matcher(path.join(__dirname, 'a', 'b.h'))).to.eql({});
+  });
+
   it('parses known boolean values in any case', () => {
     const matcher = editorconfig.matcher({
       root: __dirname,

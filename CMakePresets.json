@@ -14,11 +14,6 @@
         "shortProgress": true,
         "outputOnFailure": true
       },
-      "filter": {
-        "exclude": {
-          "name": "braces_closing_in_beginning"
-        }
-      },
       "execution": {
         "noTestsAction": "error"
       }
