@@ -149,12 +149,16 @@ describe('parseFromFiles', () => {
   it('caches async', async () => {
     const cache = new Map();
     const cfg = await editorconfig.parseFromFiles(
-      target, Promise.resolve(configs2), {cache}
+      target,
+      Promise.resolve(configs2),
+      {cache}
     );
     expect(cfg).to.eql(expected);
     cache.size.should.be.eql(2);
     const cfg2 = await editorconfig.parseFromFiles(
-      target, Promise.resolve(configs2), {cache}
+      target,
+      Promise.resolve(configs2),
+      {cache}
     );
     expect(cfg2).to.eql(expected);
     cache.size.should.be.eql(2);
@@ -163,12 +167,16 @@ describe('parseFromFiles', () => {
   it('caches sync', () => {
     const cache = new Map();
     const cfg = editorconfig.parseFromFilesSync(
-      target, configs2, {cache}
+      target,
+      configs2,
+      {cache}
     );
     expect(cfg).to.eql(expected);
     cache.size.should.be.eql(2);
     const cfg2 = editorconfig.parseFromFilesSync(
-      target, configs2, {cache}
+      target,
+      configs2,
+      {cache}
     );
     expect(cfg2).to.eql(expected);
     cache.size.should.be.eql(2);
