@@ -253,7 +253,20 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
   //
   // star_star_over_separator{1,3,5,6,9,15}
   // Skip escaped characters, so that `\**` stays a literal `*` followed by `*`.
-  glob = glob.replace(/\\.|\*\*/g, m => (m === '**' ? '{*,**/**/**}' : m));
+  //
+  // An empty `{}` is literal.  Escape it, or brace expansion drops it when
+  // something precedes it in the path: `x/{},b}.h` expands to `x/}.h` and
+  // `x/b.h`, so `{},b}.h` never matches the file of that name.
+  glob = glob.replace(/\\.|\*\*|\{\}/g, m => {
+    switch (m) {
+      case '**':
+        return '{*,**/**/**}';
+      case '{}':
+        return '\\{\\}';
+      default:
+        return m;
+    }
+  });
 
   // EditorConfig only has integer ranges, but brace expansion follows bash,
   // which also expands letter ranges like `{a..c}`.  Keep those literal.
