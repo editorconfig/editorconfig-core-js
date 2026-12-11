@@ -24,6 +24,8 @@ $ npm install -g editorconfig
 
 ## Usage
 
+This package is ESM-only since version v5.0.0. Note that since Node.js version 22, [an ES module can be `require`d](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require). If you really need a CJS bundle, please file an issue describing your use case.
+
 ### Options
 
 Most of the API takes an `options` object, which has the following defaults:
