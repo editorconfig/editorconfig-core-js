@@ -1,6 +1,6 @@
 import * as editorconfig from './index.js';
 import {Command, type OutputConfiguration} from 'commander';
-import pkg from '../package.json';
+import pkg from '../package.json' with {type: 'json'};
 
 /**
  * Default output routine, goes to stdout.
@@ -28,12 +28,9 @@ export default async function cli(
 ): Promise<editorconfig.Props[]> {
   const program = new Command();
 
-  let writeOut = writeStdOut;
+  const writeOut = testing?.writeOut ?? writeStdOut;
 
   if (testing) {
-    if (testing.writeOut) {
-      ({writeOut} = testing);
-    }
     program.configureOutput(testing);
     program.exitOverride();
   }
