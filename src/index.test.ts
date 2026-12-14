@@ -377,6 +377,32 @@ indent_size = 3
     expect(matcher(path.join(__dirname, 'a', 'b'))).to.eql({});
   });
 
+  it('treats an escaped `/` as a path separator', () => {
+    const matcher = editorconfig.matcher({
+      root: __dirname,
+    }, Buffer.from(String.raw`
+[a\/b.c]
+indent_size = 4
+
+[x\/*.c]
+indent_size = 3
+
+[d/**\/e.c]
+indent_size = 2
+
+[x**\/b.c]
+indent_size = 1
+`));
+
+    expect(matcher(path.join(__dirname, 'a', 'b.c'))).to.include({indent_size: 4});
+    expect(matcher(path.join(__dirname, 'sub', 'a', 'b.c'))).to.eql({});
+    expect(matcher(path.join(__dirname, 'x', 'y.c'))).to.include({indent_size: 3});
+    expect(matcher(path.join(__dirname, 'd', 'f', 'e.c'))).to.include({indent_size: 2});
+    expect(matcher(path.join(__dirname, 'd', 'f', 'g', 'e.c'))).to.include({indent_size: 2});
+    expect(matcher(path.join(__dirname, 'd', 'e.c'))).to.eql({});
+    expect(matcher(path.join(__dirname, 'x', 'b.c'))).to.include({indent_size: 1});
+  });
+
   it('keeps letter ranges literal', () => {
     const matcher = editorconfig.matcher({
       root: __dirname,

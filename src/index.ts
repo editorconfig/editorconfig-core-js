@@ -257,12 +257,20 @@ function buildFullGlob(pathPrefix: string, glob: string): Minimatch {
   // An empty `{}` is literal.  Escape it, or brace expansion drops it when
   // something precedes it in the path: `x/{},b}.h` expands to `x/}.h` and
   // `x/b.h`, so `{},b}.h` never matches the file of that name.
-  glob = glob.replace(/\\.|\*\*|\{\}/g, m => {
+  //
+  // An escaped `/` is still a path separator, but minimatch splits on `/`
+  // before it reads escapes, so unescape it.  `**` followed by an escaped `/`
+  // is not the `/**/` form, so it does not also match zero directories.
+  glob = glob.replace(/\\.|\*\*(?:\\\/)?|\{\}/g, m => {
     switch (m) {
       case '**':
         return '{*,**/**/**}';
+      case '**\\/':
+        return '*/**/';
       case '{}':
         return '\\{\\}';
+      case '\\/':
+        return '/';
       default:
         return m;
     }
