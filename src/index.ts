@@ -397,6 +397,10 @@ function processFileContents(
     // Use minimatch's escape() with bracket escaping for the path prefix.
     pathPrefix = escape(pathPrefix, {windowsPathsNoEscape: true});
     pathPrefix = pathPrefix.replace(/^#/, '[#]');
+    // The escape() call leaves braces alone, so a directory named like
+    // `{a,b}` or `x{1..3}` would be brace-expanded and never match itself.
+    // Brace expansion ignores `[{]`, so escape braces with a backslash.
+    pathPrefix = pathPrefix.replace(/[{}]/g, '\\$&');
 
     const globbed: GlobbedProps = parseBuffer(contents).map(([name, body]) => [
       name,
