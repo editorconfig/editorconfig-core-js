@@ -412,6 +412,25 @@ indent_size = 3
     expect(matcher(path.join(__dirname, 'a', 'b.h'))).to.eql({});
   });
 
+  it('matches files when the config directory name has braces', () => {
+    for (const name of ['{a,b}', 'x{1..3}', '{{ cookiecutter.slug }}']) {
+      const root = path.join(__dirname, name);
+      const matcher = editorconfig.matcher({
+        root,
+      }, Buffer.from(`\
+[*.c]
+indent_size = 4
+
+[src/{x,y}.c]
+indent_size = 3
+`));
+
+      expect(matcher(path.join(root, 'x.c'))).to.include({indent_size: 4});
+      expect(matcher(path.join(root, 'src', 'y.c'))).to.include({indent_size: 3});
+      expect(matcher(path.join(__dirname, 'a', 'x.c'))).to.eql({});
+    }
+  });
+
   it('parses known boolean values in any case', () => {
     const matcher = editorconfig.matcher({
       root: __dirname,
