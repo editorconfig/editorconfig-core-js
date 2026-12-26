@@ -24,6 +24,8 @@ $ npm install -g editorconfig
 
 ## Usage
 
+This package is ESM-only since version v5.0.0. Note that since Node.js version 22, [an ES module can be `require`d](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require). If you really need a CJS bundle, please file an issue describing your use case.
+
 ### Options
 
 Most of the API takes an `options` object, which has the following defaults:
@@ -90,14 +92,9 @@ filePath into a single object.
 Example:
 
 ```js
-const editorconfig = require('editorconfig');
-const path = require('path');
+import * as editorconfig from 'editorconfig';
 
-const filePath = path.join(__dirname, 'sample.js');
-
-(async () => {
-  console.log(await editorconfig.parse(filePath, {files: []}));
-})();
+console.log(await editorconfig.parse('sample.js', {files: []}));
 /*
   {
     indent_style: 'space',
@@ -124,53 +121,6 @@ Synchronous version of `editorconfig.parse()`.
 The `parse()` function above uses `parseBuffer()` under the hood. If you have
 the contents of a config file, and want to see what is being processed for
 just that file rather than the full directory hierarchy, this might be useful.
-
-#### parseString(fileContent)
-
-This is a thin wrapper around `parseBuffer()` for backward-compatibility.
-Prefer `parseBuffer()` to avoid an unnecessary UTF8-to-UTF16-to-UTF8
-conversion.  Deprecated.
-
-#### parseFromFiles(filePath, configs[, options])
-
-Low-level interface, which exists only for backward-compatibility.  Deprecated.
-
-Example:
-
-```js
-const editorconfig = require('editorconfig');
-const fs = require('fs');
-const path = require('path');
-
-const configPath = path.join(__dirname, '.editorconfig');
-const configs = [
-  {
-    name: configPath,
-    contents: fs.readFileSync(configPath, 'utf8')
-  }
-];
-
-const filePath = path.join(__dirname, '/sample.js');
-
-(async () => {
-  console.log(await editorconfig.parseFromFiles(filePath, Promise.resolve(configs)))
-})();
-/*
-  {
-    indent_style: 'space',
-    indent_size: 2,
-    end_of_line: 'lf',
-    charset: 'utf-8',
-    trim_trailing_whitespace: true,
-    insert_final_newline: true,
-    tab_width: 2
-  };
-*/
-```
-
-#### parseFromFilesSync(filePath, configs[, options])
-
-Synchronous version of `editorconfig.parseFromFiles()`.  Deprecated.
 
 ### in Command Line
 

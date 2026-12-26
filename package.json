@@ -6,9 +6,14 @@
     "editorconfig",
     "core"
   ],
-  "main": "./lib/index.js",
+  "type": "module",
+  "exports": {
+    "types": "./lib/index.d.ts",
+    "default": "./lib/index.js"
+  },
   "files": [
     "lib/*",
+    "!**/*.test.*",
     "bin/*"
   ],
   "contributors": [
@@ -77,6 +82,6 @@
   },
   "packageManager": "pnpm@12.30.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   }
 }

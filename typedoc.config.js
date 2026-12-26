@@ -1,9 +1,7 @@
 // @ts-check
 
-'use strict';
-
 /** @type {import('typedoc').TypeDocOptions} */
-const config = {
+export default {
   entryPoints: [
     'src/index.ts',
   ],
@@ -24,5 +22,3 @@ const config = {
   sort: ['static-first', 'alphabetical'],
   exclude: ['tests/*'],
 };
-
-module.exports = config;
