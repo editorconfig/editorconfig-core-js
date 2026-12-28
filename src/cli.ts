@@ -1,5 +1,7 @@
 import * as editorconfig from './index.js';
 import {Command, type OutputConfiguration} from 'commander';
+import type {Readable} from 'node:stream';
+import {createInterface} from 'node:readline';
 import pkg from '../package.json';
 
 /**
@@ -12,6 +14,54 @@ function writeStdOut(s: string): void {
 }
 
 /**
+ * Convert a property value to text for the output.  A quoted value can contain
+ * line breaks (`"a\nb"`).  Keep such a value in its quoted form, so that it
+ * can't look like another property or the end of a result.
+ *
+ * @param value Property value.
+ * @returns Text without line breaks.
+ */
+function oneLine(value: unknown): string {
+  const str = String(value);
+  return /[\r\n]/.test(str) ? JSON.stringify(value) : str;
+}
+
+interface FilePath {
+  filePath: string;
+  fromStdin: boolean;
+}
+
+/**
+ * Generate the file paths to process.  The first `-` is replaced by the paths
+ * on stdin, one per line, each available as soon as its line is complete.
+ * Like the C core, ignore blank lines and the whitespace around a path.
+ *
+ * @param args File arguments from the command line.
+ * @param stdin Stream to read paths from.
+ * @yields The paths, in order.
+ */
+async function *filePaths(
+  args: string[],
+  stdin: Readable = process.stdin
+): AsyncGenerator<FilePath> {
+  let stdinRead = false;
+  for (const arg of args) {
+    if (arg !== '-') {
+      yield {filePath: arg, fromStdin: false};
+    } else if (!stdinRead) {
+      // The first `-` reads all of stdin, so any later one adds no paths.
+      stdinRead = true;
+      for await (const line of createInterface({input: stdin})) {
+        const filePath = line.trim();
+        if (filePath) {
+          yield {filePath, fromStdin: true};
+        }
+      }
+    }
+  }
+}
+
+/**
  * Command line interface for editorconfig.  Pulled out into a separate module
  * to make it easier to test.
  *
@@ -20,11 +70,14 @@ function writeStdOut(s: string): void {
  * @param testing If testing, you may pass in a Commander OutputConfiguration
  * so that you can capture stdout and stderror.  If `testing` is provided,
  * this routine will throw an error instead of calling `process.exit`.
- * @returns An array of combined properties, one for each file argument.
+ * @param stdin Stream to read paths from if one of the file arguments is `-`.
+ * Defaults to `process.stdin`.
+ * @returns An array of combined properties, one for each file.
  */
 export default async function cli(
   args: string[],
-  testing?: OutputConfiguration
+  testing?: OutputConfiguration,
+  stdin?: Readable
 ): Promise<editorconfig.Props[]> {
   const program = new Command();
 
@@ -54,45 +107,41 @@ export default async function cli(
     .option('--unset', 'Remove all properties whose final value is \'unset\'')
     .parse(args);
 
-  const files = program.args;
   const opts = program.opts();
   const cache = new Map<string, editorconfig.ProcessedFileConfig>();
-  const visited = opts.files ?
-    files.map<editorconfig.Visited[]>(() => []) :
-    undefined;
+  // Like the C core, always name the files that were read from stdin.
+  const header = program.args.length > 1 || program.args.includes('-');
+  const parsed: editorconfig.Props[] = [];
 
   // Process sequentially so caching works
-  async function processAll(): Promise<editorconfig.Props[]> {
-    const p = [];
-    let i = 0;
-    for (const filePath of files) {
-      p.push(await editorconfig.parse(filePath, {
-        config: opts.f as string,
-        version: opts.b as string,
-        files: visited ? visited[i++] : undefined,
-        cache,
-        unset: Boolean(opts.unset),
-      }));
-    }
-    return p;
-  }
-
-  return processAll().then(parsed => {
-    const header = parsed.length > 1;
-    parsed.forEach((props, i) => {
-      if (header) {
-        writeOut(`[${files[i]}]\n`);
-      }
-      if (visited) {
-        for (const v of visited[i]) {
-          writeOut(`${v.fileName} [${v.glob}]\n`);
-        }
-      } else {
-        for (const [key, value] of Object.entries(props)) {
-          writeOut(`${key}=${String(value)}\n`);
-        }
-      }
+  for await (const {filePath, fromStdin} of filePaths(program.args, stdin)) {
+    const visited: editorconfig.Visited[] | undefined =
+      opts.files ? [] : undefined;
+    const props = await editorconfig.parse(filePath, {
+      config: opts.f as string,
+      version: opts.b as string,
+      files: visited,
+      cache,
+      unset: Boolean(opts.unset),
     });
-    return parsed;
-  });
+    parsed.push(props);
+
+    if (header) {
+      writeOut(`[${filePath}]\n`);
+    }
+    if (visited) {
+      for (const v of visited) {
+        writeOut(`${v.fileName} [${v.glob}]\n`);
+      }
+    } else {
+      for (const [key, value] of Object.entries(props)) {
+        writeOut(`${key}=${oneLine(value)}\n`);
+      }
+    }
+    if (fromStdin) {
+      // Tell a program that waits for this result that it is complete.
+      writeOut('\n');
+    }
+  }
+  return parsed;
 }
