@@ -13,6 +13,19 @@ function writeStdOut(s: string): void {
   process.stdout.write(s);
 }
 
+/**
+ * Convert a property value to text for the output.  A quoted value can contain
+ * line breaks (`"a\nb"`).  Keep such a value in its quoted form, so that it
+ * can't look like another property or the end of a result.
+ *
+ * @param value Property value.
+ * @returns Text without line breaks.
+ */
+function oneLine(value: unknown): string {
+  const str = String(value);
+  return /[\r\n]/.test(str) ? JSON.stringify(value) : str;
+}
+
 interface FilePath {
   filePath: string;
   fromStdin: boolean;
@@ -122,7 +135,7 @@ export default async function cli(
       }
     } else {
       for (const [key, value] of Object.entries(props)) {
-        writeOut(`${key}=${String(value)}\n`);
+        writeOut(`${key}=${oneLine(value)}\n`);
       }
     }
     if (fromStdin) {

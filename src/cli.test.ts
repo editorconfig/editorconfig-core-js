@@ -1,4 +1,7 @@
 import 'chai/register-should.js';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import {PassThrough, Readable} from 'node:stream';
 import type {Props} from './index.js';
 import cli from './cli.js';
@@ -101,6 +104,23 @@ describe('Command line interface', () => {
     headers({...res, stdout: stdin}).should.eql(['[x.md]', '[a.js]']);
     args.should.match(/^\[y\.md\]\n/);
     rest.should.eql([]);
+  });
+
+  it('keeps a value with line breaks on one line', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'editorconfig-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir, '.editorconfig'),
+        'root=true\n[*]\na="x\\n\\ny=z"\nb=["\\r"]\nc="d"\n'
+      );
+      const file = path.join(dir, 'foo.md');
+      const res = await execStdin([file], '-');
+      res.stdout.should.equal(
+        `[${file}]\na="x\\n\\ny=z"\nb=["\\r"]\nc=d\n\n`
+      );
+    } finally {
+      fs.rmSync(dir, {recursive: true});
+    }
   });
 
   it('prints nothing for an empty stdin', async () => {
