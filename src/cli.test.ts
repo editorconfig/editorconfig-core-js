@@ -71,7 +71,7 @@ describe('Command line interface', () => {
   it('reads paths from stdin', async () => {
     const res = await execStdin(['foo.', 'md\nbar.js\n'], '-', '--files');
     res.stdout.should.match(
-      /^\[foo\.md\]\n[^[]+\[\*\]\n[^[]+\[\*\.md\]\n\[bar\.js\]\n[^[]+\[\*\]\n$/
+      /^\[foo\.md\]\n[^[]+\[\*\]\n[^[]+\[\*\.md\]\n\n\[bar\.js\]\n[^[]+\[\*\]\n\n$/
     );
   });
 
@@ -95,6 +95,14 @@ describe('Command line interface', () => {
     ]);
   });
 
+  it('ends only the results for paths from stdin with an empty line', async () => {
+    const res = await execStdin(['a.js\n'], 'x.md', '-', 'y.md');
+    const [stdin, args, ...rest] = res.stdout.split('\n\n');
+    headers({...res, stdout: stdin}).should.eql(['[x.md]', '[a.js]']);
+    args.should.match(/^\[y\.md\]\n/);
+    rest.should.eql([]);
+  });
+
   it('prints nothing for an empty stdin', async () => {
     const res = await execStdin([], '-');
     res.stdout.should.equal('');
@@ -102,24 +110,30 @@ describe('Command line interface', () => {
 
   it('handles each line of stdin before stdin ends', async () => {
     const stdin = new PassThrough();
-    const waiting = new Map<string, () => void>();
-    const written = (header: string): Promise<void> => new Promise(resolve => {
-      waiting.set(header, resolve);
+    let out = '';
+    let done: (result: string) => void;
+    // Like a program that uses the CLI: read up to the empty line.
+    const nextResult = (): Promise<string> => new Promise(resolve => {
+      done = resolve;
     });
     const props = cli(['node', 'editorconfig', '-'], {
       writeOut(s: string) {
-        waiting.get(s)?.();
+        out += s;
+        if (out.endsWith('\n\n')) {
+          done(out);
+          out = '';
+        }
       },
     }, stdin);
 
-    const first = written('[foo.md]\n');
+    const first = nextResult();
     stdin.write('foo.');
     stdin.write('md\nbar');
-    await first;
+    (await first).should.match(/^\[foo\.md\]\nindent_style=space\n/);
 
-    const second = written('[bar.js]\n');
+    const second = nextResult();
     stdin.write('.js\n');
-    await second;
+    (await second).should.match(/^\[bar\.js\]\nindent_style=space\n/);
 
     stdin.end('last.md');
     (await props).length.should.equal(3);

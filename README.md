@@ -210,6 +210,20 @@ $ ./bin/editorconfig --files /home/zoidberg/humans/anatomy.md
 /home/zoidberg/humans/.editorconfig [*]
 ```
 
+With `-`, paths are read from stdin, one per line. The results for each path are
+printed as soon as its line is read, and end with an empty line:
+
+```bash
+$ printf '%s\n' anatomy.md planets.md | ./bin/editorconfig -
+[anatomy.md]
+charset=utf-8
+insert_final_newline=true
+
+[planets.md]
+charset=utf-8
+
+```
+
 ## Development
 
 To install dependencies for this package run this in the package directory:

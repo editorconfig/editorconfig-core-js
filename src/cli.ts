@@ -13,6 +13,11 @@ function writeStdOut(s: string): void {
   process.stdout.write(s);
 }
 
+interface FilePath {
+  filePath: string;
+  fromStdin: boolean;
+}
+
 /**
  * Generate the file paths to process.  The first `-` is replaced by the paths
  * on stdin, one per line, each available as soon as its line is complete.
@@ -25,18 +30,18 @@ function writeStdOut(s: string): void {
 async function *filePaths(
   args: string[],
   stdin: Readable = process.stdin
-): AsyncGenerator<string> {
+): AsyncGenerator<FilePath> {
   let stdinRead = false;
   for (const arg of args) {
     if (arg !== '-') {
-      yield arg;
+      yield {filePath: arg, fromStdin: false};
     } else if (!stdinRead) {
       // The first `-` reads all of stdin, so any later one adds no paths.
       stdinRead = true;
       for await (const line of createInterface({input: stdin})) {
         const filePath = line.trim();
         if (filePath) {
-          yield filePath;
+          yield {filePath, fromStdin: true};
         }
       }
     }
@@ -96,7 +101,7 @@ export default async function cli(
   const parsed: editorconfig.Props[] = [];
 
   // Process sequentially so caching works
-  for await (const filePath of filePaths(program.args, stdin)) {
+  for await (const {filePath, fromStdin} of filePaths(program.args, stdin)) {
     const visited: editorconfig.Visited[] | undefined =
       opts.files ? [] : undefined;
     const props = await editorconfig.parse(filePath, {
@@ -119,6 +124,10 @@ export default async function cli(
       for (const [key, value] of Object.entries(props)) {
         writeOut(`${key}=${String(value)}\n`);
       }
+    }
+    if (fromStdin) {
+      // Tell a program that waits for this result that it is complete.
+      writeOut('\n');
     }
   }
   return parsed;
